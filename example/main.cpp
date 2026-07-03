@@ -619,7 +619,7 @@ void addNewBox(void *data) {
 
 	platformDrawBox(box);
 
-	wl_WindowInvalidate(mainWindow, box->x, box->y, box->width, box->height);
+	// wl_WindowInvalidate(mainWindow, box->x, box->y, box->width, box->height);
 }
 
 void bgThreadFunc(int threadID) {
@@ -657,7 +657,7 @@ int main(int argc, const char * argv[]) {
 
 	platformInit();
 
-	fastTimer = wl_TimerCreate(16, (void *)ID_FastTimer); // ~60fps
+	fastTimer = wl_TimerCreate(66, (void *)ID_FastTimer); // ~15fps
 	slowTimer = wl_TimerCreate(1000, (void *)ID_SlowTimer);
 
 	wl_WindowEnableDrops(mainWindow, true);
