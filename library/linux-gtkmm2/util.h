@@ -8,6 +8,7 @@
 #include "../openwl.h"
 #include <gdk/gdktypes.h>
 #include <gdkmm/dragcontext.h>
+#include <string>
 
 unsigned int gdkToWlModifiers(unsigned int gdkState);
 
@@ -38,5 +39,6 @@ inline double timespecDiff(timespec newer, timespec older) {
 }
 
 bool endswith(const char *str, const char *suffix);
+void replace_all(std::string &source_str, const char *toReplace, const char *replaceWith);
 
 #endif //C_CLIENT_UTIL_H

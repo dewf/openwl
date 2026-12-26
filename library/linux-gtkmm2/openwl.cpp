@@ -4,8 +4,6 @@
 #include <vector>
 #include <cassert>
 #include <set>
-#include "unicodestuff.h"
-#include "boost_stuff.h"
 
 #include <time.h> // nanosleep, clock_gettime
 
@@ -28,10 +26,12 @@ OPENWL_API int CDECL wl_Init(wl_EventCallback callback, struct wl_PlatformOption
     ::eventCallback = callback;
     globalAccelGroup = Gtk::AccelGroup::create();
     gtkClipboard = Gtk::Clipboard::get();
+    return 0;
 }
 
 OPENWL_API int CDECL wl_Runloop() {
     Gtk::Main::run();
+    return 0;
 }
 
 OPENWL_API void CDECL wl_ExitRunloop() {

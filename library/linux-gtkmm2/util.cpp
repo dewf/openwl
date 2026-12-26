@@ -3,6 +3,8 @@
 //
 
 #include "util.h"
+#include <cstring>
+#include <string_view>
 
 unsigned int gdkToWlModifiers(unsigned int gdkState) {
     unsigned int ret = 0;
@@ -68,6 +70,23 @@ bool endswith(const char *str, const char *suffix)
     if (lensuffix >  lenstr)
         return 0;
     return strncmp(str + lenstr - lensuffix, suffix, lensuffix) == 0;
+}
+
+void replace_all(std::string &source_str, const char *toReplace, const char *replaceWith)
+{
+    if (!toReplace || !replaceWith) {
+        return;
+    }
+    std::string_view from(toReplace);
+    if (from.empty()) {
+        return;
+    }
+    std::string_view to(replaceWith);
+    size_t pos = 0;
+    while ((pos = source_str.find(from, pos)) != std::string::npos) {
+        source_str.replace(pos, from.size(), to);
+        pos += to.size();
+    }
 }
 
 //const char *targetFromFormat(WLDragFormatEnum format) {

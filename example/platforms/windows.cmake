@@ -1,7 +1,6 @@
 add_compile_definitions(UNICODE _UNICODE)
 
 set(SOURCE_FILES
-        "unicodestuff.h"
         "main.cpp"
         "win32-gdi/win32_specific.cpp")
 
