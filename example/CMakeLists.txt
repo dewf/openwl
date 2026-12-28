@@ -23,7 +23,7 @@ else()
 endif()
 
 if(APPLE)
-    # no icons, included in bundle ... supposedly
+    # _icons are bundled into Contents/Resources/_icons via platforms/macos.cmake
 else()
     # Add your icons folder copy step after the build
     add_custom_command(TARGET example POST_BUILD

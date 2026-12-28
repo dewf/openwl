@@ -3,17 +3,12 @@ set(APP_SOURCES
     osx-quartz/osx_specific.cpp
 )
 
-set(APP_RESOURCES
-    # Images.xcassets
-    # Base.lproj/MainMenu.xib
-    "_icons" # Add the icons folder path relative to this CMakeLists.txt
+file(GLOB APP_ICON_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/_icons/*")
+set_source_files_properties(${APP_ICON_FILES} PROPERTIES
+    MACOSX_PACKAGE_LOCATION "Resources/_icons"
 )
 
-add_executable(example MACOSX_BUNDLE ${APP_SOURCES})
-
-set_target_properties(example PROPERTIES
-        MACOSX_BUNDLE_RESOURCES "${APP_RESOURCES}"
-    )
+add_executable(example MACOSX_BUNDLE ${APP_SOURCES} ${APP_ICON_FILES})
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "14.6" CACHE STRING "Minimum macOS version")
 
