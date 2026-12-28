@@ -15,7 +15,7 @@ set_target_properties(example PROPERTIES
         MACOSX_BUNDLE_RESOURCES "${APP_RESOURCES}"
     )
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.12" CACHE STRING "Minimum macOS version")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "14.6" CACHE STRING "Minimum macOS version")
 
 set_target_properties(example PROPERTIES
     OBJC_ARC_ENABLED OFF

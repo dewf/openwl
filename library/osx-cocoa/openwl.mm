@@ -111,17 +111,10 @@ static wl_WindowRef _createNormalWindow(int width, int height, const char *title
     
     bool isBorderless = props && (props->usedFields & wl_kWindowPropStyle) && (props->style == wl_kWindowStyleFrameless);
     
-#if defined(MAC_OS_X_VERSION_10_12) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_12
-    NSWindowStyleMask styleMask = NSTitledWindowMask|NSClosableWindowMask|NSMiniaturizableWindowMask|NSResizableWindowMask;
+    NSWindowStyleMask styleMask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
     if (isBorderless) {
         styleMask = NSWindowStyleMaskBorderless;
     }
-#else
-    NSUInteger styleMask = NSTitledWindowMask|NSClosableWindowMask|NSMiniaturizableWindowMask|NSResizableWindowMask;
-    if (isBorderless) {
-        styleMask = NSBorderlessWindowMask;
-    }
-#endif
     // we use a custom NSWindow subclass to get mouse events on borderless windows (otherwise they can't be set to 'key' window)
     auto nsWindow = [[NSCustomWindow alloc] initWithContentRect:frame
                                                 styleMask:styleMask
@@ -423,9 +416,9 @@ OPENWL_API wl_MenuItemRef CDECL wl_MenuAddAction(wl_MenuRef menu, wl_ActionRef a
                                           action:@selector(menuItemAction:)
                                    keyEquivalent:equiv];
         NSUInteger modMask =
-        ((actionObj.accel->modifiers & wl_kModifierControl) ? NSCommandKeyMask : 0) |
-        ((actionObj.accel->modifiers & wl_kModifierAlt) ? NSAlternateKeyMask : 0) |
-        ((actionObj.accel->modifiers & wl_kModifierShift) ? NSShiftKeyMask : 0);
+        ((actionObj.accel->modifiers & wl_kModifierControl) ? NSEventModifierFlagCommand : 0) |
+        ((actionObj.accel->modifiers & wl_kModifierAlt) ? NSEventModifierFlagOption : 0) |
+        ((actionObj.accel->modifiers & wl_kModifierShift) ? NSEventModifierFlagShift : 0);
 
         [item setKeyEquivalentModifierMask:modMask];
     } else {
@@ -473,7 +466,7 @@ OPENWL_API void CDECL wl_MenuBarAddMenu(wl_MenuBarRef menuBar, const char *label
 {
     // we changed this API months ago when binding to C# in win32, to no longer return anything
     // doesn't really make sense now, but as an expedient we'll just leak the item and return nothing
-    auto leaked = addSubMenuCommon(menuBar->menuBar, label, menu->menu);
+    (void)addSubMenuCommon(menuBar->menuBar, label, menu->menu);
 }
 
 OPENWL_API void CDECL wl_WindowShowContextMenu(wl_WindowRef window, int x, int y, wl_MenuRef menu, struct wl_Event *fromEvent)
@@ -540,22 +533,26 @@ OPENWL_API void wl_WindowEnableDrops(wl_WindowRef window, bool enabled)
 
 OPENWL_API bool CDECL wl_DropHasFormat(wl_DropDataRef dropData, const char *dropFormatMIME)
 {
-//    NSPasteboardTypeString,
-//    NSFilenamesPboardType, // deprecated in 10.13...
-//    NSURLPboardType,
-    auto types = [dropData->pboard types];
-    if ([types containsObject:(NSString *)wl_to_cocoa_dragFormat(dropFormatMIME)]) {
-        return true;
+    if (!strcmp(dropFormatMIME, wl_kDragFormatFiles)) {
+        NSDictionary<NSPasteboardReadingOptionKey, id> *options = @{
+            NSPasteboardURLReadingFileURLsOnlyKey: @YES
+        };
+        return [dropData->pboard canReadObjectForClasses:@[[NSURL class]] options:options];
     }
-    return false;
+    NSPasteboardType cocoaDragFormat = wl_to_cocoa_dragFormat(dropFormatMIME);
+    if (!cocoaDragFormat) {
+        return false;
+    }
+    auto types = [dropData->pboard types];
+    return [types containsObject:cocoaDragFormat];
 }
 
 OPENWL_API bool CDECL wl_DropGetFormat(wl_DropDataRef dropData, const char *dropFormatMIME, const void **outData, size_t *outSize)
 {
-    auto cocoaDragFormat = (NSString *)wl_to_cocoa_dragFormat(dropFormatMIME);
+    NSPasteboardType cocoaDragFormat = wl_to_cocoa_dragFormat(dropFormatMIME);
 
     auto types = [dropData->pboard types];
-    if ([types containsObject:cocoaDragFormat]) {
+    if (cocoaDragFormat && [types containsObject:cocoaDragFormat]) {
         auto data = [dropData->pboard dataForType:cocoaDragFormat];
         auto tempSize = [data length];
         auto tempData = [data bytes];
@@ -575,14 +572,19 @@ OPENWL_API bool CDECL wl_DropGetFormat(wl_DropDataRef dropData, const char *drop
 
 OPENWL_API bool CDECL wl_DropGetFiles(wl_DropDataRef dropData, const struct wl_Files **outFiles)
 {
-    auto types = [dropData->pboard types];
-    if ([types containsObject:NSFilenamesPboardType]) {
-        NSArray *pboard_files = [dropData->pboard propertyListForType:NSFilenamesPboardType];
-        
-        auto numFiles = (int)[pboard_files count];
+    NSDictionary<NSPasteboardReadingOptionKey, id> *options = @{
+        NSPasteboardURLReadingFileURLsOnlyKey: @YES
+    };
+    NSArray<NSURL *> *urls = [dropData->pboard readObjectsForClasses:@[[NSURL class]] options:options];
+    if (urls && [urls count] > 0) {
+        auto numFiles = (int)[urls count];
+        if (dropData->files) {
+            delete dropData->files;
+        }
         dropData->files = new wl_FilesInternal(numFiles);
-        for (int i=0; i< numFiles; i++) {
-            const char *utf8 = [(NSString*)(pboard_files[i]) UTF8String];
+        for (int i = 0; i < numFiles; i++) {
+            NSString *path = [urls[i] path];
+            const char *utf8 = path ? [path UTF8String] : "";
             dropData->files->filenames[i] = strdup(utf8);
         }
         
@@ -680,13 +682,13 @@ OPENWL_API void CDECL wl_DragRenderFiles(wl_RenderPayloadRef payload, const stru
 OPENWL_API wl_DropDataRef CDECL wl_ClipboardGet()
 {
     auto ret = new wl_DropData;
-    ret->pboard = [[NSPasteboard pasteboardWithName:NSGeneralPboard] retain];
+    ret->pboard = [[NSPasteboard pasteboardWithName:NSPasteboardNameGeneral] retain];
     return ret;
 }
 
 OPENWL_API void CDECL wl_ClipboardSet(wl_DragDataRef dragData)
 {
-    auto pboard = [NSPasteboard pasteboardWithName:NSGeneralPboard];
+    auto pboard = [NSPasteboard pasteboardWithName:NSPasteboardNameGeneral];
     [pboard clearContents];
     
     // wrap all available formats (and the possibility of rendering them)

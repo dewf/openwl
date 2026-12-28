@@ -11,6 +11,7 @@
 
 #include "../openwl.h"
 #import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 
 enum wl_KeyEnum;
 
@@ -23,7 +24,7 @@ unsigned int cocoa_to_wl_dropEffect_multi(NSUInteger mask);
 wl_DropEffect cocoa_to_wl_dropEffect_single(NSDragOperation operation);
 NSDragOperation wl_to_cocoa_dropEffect_single(unsigned int dropEffects);
 NSDragOperation wl_to_cocoa_dropEffect_multi(unsigned int dropEffects);
-CFStringRef wl_to_cocoa_dragFormat(const char *dragFormatMIME);
-const char * cocoa_to_wl_dragFormat(CFStringRef pboardFormat);
+NSPasteboardType wl_to_cocoa_dragFormat(const char *dragFormatMIME);
+const char * cocoa_to_wl_dragFormat(NSPasteboardType pboardFormat);
 
 #endif

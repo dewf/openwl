@@ -349,7 +349,7 @@
     event.repaintEvent.height = dirtyRect.size.height;
     
     auto context = [NSGraphicsContext currentContext];
-    CGContextRef cgc = (CGContextRef)[context graphicsPort];
+    CGContextRef cgc = [context CGContext];
     //    // invert xform (using isFlipped instead)
     //    CGContextTranslateCTM (cgc, 0.0, size.height);
     //    CGContextScaleCTM (cgc, 1.0, -1.0);
@@ -363,8 +363,8 @@
 - (void)enableDrops {
     NSArray *types = [NSArray arrayWithObjects:
                       NSPasteboardTypeString,
-                      NSFilenamesPboardType, // deprecated in 10.13...
-                      NSURLPboardType,
+                      NSPasteboardTypeFileURL,
+                      NSPasteboardTypeURL,
                       nil];
     [self registerForDraggedTypes:types];
 }
@@ -418,7 +418,6 @@
     } else {
         return NSDragOperationNone;
     }
-    return NSDragOperationNone;
 }
 
 // drop destination protocol methods
@@ -454,7 +453,10 @@
     printf("writableTypesForPasteboard\n");
     auto ret = [NSMutableArray array];
     for (auto fmt=self.sourceData->formats.begin(); fmt!=self.sourceData->formats.end(); fmt++) {
-        [ret addObject:(NSString *)wl_to_cocoa_dragFormat(fmt->c_str())];
+        NSPasteboardType pbType = wl_to_cocoa_dragFormat(fmt->c_str());
+        if (pbType) {
+            [ret addObject:pbType];
+        }
     }
     return ret;
 }
@@ -469,7 +471,7 @@
     wl_Event event;
     event.handled = false;
     event.eventType = wl_kEventTypeDragRender;
-    event.dragRenderEvent.dragFormat = cocoa_to_wl_dragFormat((CFStringRef)type);
+    event.dragRenderEvent.dragFormat = cocoa_to_wl_dragFormat(type);
     
     auto payload = new wl_RenderPayload;
     event.dragRenderEvent.payload = payload;
@@ -522,14 +524,14 @@
 
 // cursor stuff
 // should use a proper obj-c property write thing but whatever :D
-- (void)setCursor:(NSCursor *)cursor
+- (void)setCursor:(NSCursor *)newCursor
 {
     // no need to retain or anything, they're all held by the cursorMap for reuse
-    if (self->cursor != cursor) {
-        self->cursor = cursor;
+    if (self->cursor != newCursor) {
+        self->cursor = newCursor;
         if (self->containsCursor) { // don't bother setting if we're not currently in the window
-            if (cursor) {
-                [cursor set];
+            if (newCursor) {
+                [newCursor set];
             } else {
                 // default / clear
                 [[NSCursor arrowCursor] set];

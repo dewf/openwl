@@ -87,7 +87,7 @@ struct wl_FilesInternal : public wl_Files
         for (int i=0; i< numFiles; i++) {
             free(const_cast<char *>(filenames[i])); // created w/ strdup
         }
-        delete filenames;
+        delete[] filenames;
     }
 };
 

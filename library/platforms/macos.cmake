@@ -57,4 +57,5 @@ target_include_directories(OpenWL
 
 find_library(AppKit_framework AppKit)
 find_library(Foundation_framework Foundation)
-target_link_libraries(OpenWL PRIVATE ${AppKit_framework} ${Foundation_framework})
+find_library(UniformTypeIdentifiers_framework UniformTypeIdentifiers)
+target_link_libraries(OpenWL PRIVATE ${AppKit_framework} ${Foundation_framework} ${UniformTypeIdentifiers_framework})

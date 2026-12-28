@@ -4,6 +4,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #include "WLWindowObject.h"
 
@@ -28,16 +29,21 @@ static bool fileDialogCommon(NSSavePanel *panel, struct wl_FileDialogOpts* opts,
     
     if (opts->mode == wl_FileDialogOpts::kModeFile) {
         // file-only stuff:
-        NSMutableArray<NSString*> *allowed = [NSMutableArray array];
-        for (int i=0; i< opts->numFilters; i++) {
+        NSMutableArray<UTType *> *allowed = [NSMutableArray array];
+        for (int i = 0; i < opts->numFilters; i++) {
             auto extString = [NSString stringWithUTF8String:opts->filters[i].exts];
             auto items = [extString componentsSeparatedByString:@";"];
             for (NSString *ext in items) {
                 auto ext2 = [ext stringByReplacingOccurrencesOfString:@"*." withString:@""]; // remove *. prefix
-                [allowed addObject:ext2];
+                if (ext2.length > 0 && ![ext2 isEqualToString:@"*"]) {
+                    UTType *utType = [UTType typeWithFilenameExtension:ext2];
+                    if (utType && ![allowed containsObject:utType]) {
+                        [allowed addObject:utType];
+                    }
+                }
             }
         }
-        [panel setAllowedFileTypes:allowed];
+        [panel setAllowedContentTypes:allowed];
         
         if (opts->allowAll) {
             [panel setAllowsOtherFileTypes:YES];
@@ -53,7 +59,7 @@ static bool fileDialogCommon(NSSavePanel *panel, struct wl_FileDialogOpts* opts,
     *results = nullptr;
     
     auto handler = ^(NSModalResponse result) {
-        if (result == NSFileHandlingPanelOKButton) {
+        if (result == NSModalResponseOK) {
             
             NSArray *urls;
             int numItems;

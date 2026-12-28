@@ -9,6 +9,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "../openwl.h"
 
@@ -30,7 +31,7 @@ NSImage *resizeImage(NSImage *sourceImage, NSSize newSize) {
     
     [NSGraphicsContext saveGraphicsState];
     [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:rep]];
-    [sourceImage drawInRect:NSMakeRect(0, 0, newSize.width, newSize.height) fromRect:NSZeroRect operation:NSCompositeCopy fraction:1.0];
+    [sourceImage drawInRect:NSMakeRect(0, 0, newSize.width, newSize.height) fromRect:NSZeroRect operation:NSCompositingOperationCopy fraction:1.0];
     [NSGraphicsContext restoreGraphicsState];
     
     NSImage *newImage = [[NSImage alloc] initWithSize:newSize];
@@ -206,14 +207,14 @@ wl_KeyEnum keyCodeToKeySym(unsigned short keyCode, NSUInteger cocoa_modifiers)
 {
     KeyInfo which = codeToSymMap[keyCode];
     assert((which.keycode-8) == keyCode);
-    auto masked = cocoa_modifiers & (NSAlternateKeyMask | NSShiftKeyMask);
+    auto masked = cocoa_modifiers & (NSEventModifierFlagOption | NSEventModifierFlagShift);
     if (masked == 0) {
         return which.ks1;
-    } else if (masked == NSShiftKeyMask) {
+    } else if (masked == NSEventModifierFlagShift) {
         return which.ks2;
-    } else if (masked == NSAlternateKeyMask) {
+    } else if (masked == NSEventModifierFlagOption) {
         return which.ks3;
-    } else if (masked == (NSAlternateKeyMask | NSShiftKeyMask)) {
+    } else if (masked == (NSEventModifierFlagOption | NSEventModifierFlagShift)) {
         return which.ks4;
     }
     //return wl_kKeyVoidSymbol;
@@ -225,10 +226,10 @@ wl_KeyEnum keyCodeToKeySym(unsigned short keyCode, NSUInteger cocoa_modifiers)
 // misc utility functions
 unsigned int cocoa_to_wl_modifiers_multi(NSUInteger flags) {
     unsigned int ret = 0;
-    ret |= flags & NSCommandKeyMask ? wl_kModifierControl : 0;
-    ret |= flags & NSAlternateKeyMask ? wl_kModifierAlt : 0;
-    ret |= flags & NSShiftKeyMask ? wl_kModifierShift : 0;
-    ret |= flags & NSControlKeyMask ? wl_kModifierMacControl : 0;
+    ret |= flags & NSEventModifierFlagCommand ? wl_kModifierControl : 0;
+    ret |= flags & NSEventModifierFlagOption ? wl_kModifierAlt : 0;
+    ret |= flags & NSEventModifierFlagShift ? wl_kModifierShift : 0;
+    ret |= flags & NSEventModifierFlagControl ? wl_kModifierMacControl : 0;
     return ret;
 }
 
@@ -268,30 +269,32 @@ NSDragOperation wl_to_cocoa_dropEffect_multi(unsigned int dropEffects) {
     (dropEffects & wl_kDropEffectOther ? NSDragOperationGeneric : 0);
 }
 
-CFStringRef wl_to_cocoa_dragFormat(const char *dragFormatMIME) {
+NSPasteboardType wl_to_cocoa_dragFormat(const char *dragFormatMIME) {
     if (!strcmp(dragFormatMIME, wl_kDragFormatUTF8)) {
-        return (CFStringRef)NSPasteboardTypeString;
+        return NSPasteboardTypeString;
     } else if (!strcmp(dragFormatMIME, wl_kDragFormatFiles)) {
-        return (CFStringRef)NSFilenamesPboardType;
+        return NSPasteboardTypeFileURL;
     } else {
-        auto cfstr = CFStringCreateWithCString(kCFAllocatorDefault, dragFormatMIME, kCFStringEncodingUTF8);
-        auto result = UTTypeCreatePreferredIdentifierForTag(kUTTagClassMIMEType, cfstr, NULL);
-        CFRelease(cfstr);
-        return result;
+        NSString *mimeStr = [NSString stringWithUTF8String:dragFormatMIME];
+        UTType *utType = [UTType typeWithTag:mimeStr tagClass:UTTagClassMIMEType conformingToType:nil];
+        return utType ? utType.identifier : nil;
     }
 }
 
 char dragFormatBuffer[4096];
 
-const char * cocoa_to_wl_dragFormat(CFStringRef pboardFormat) {
-    if (UTTypeConformsTo(pboardFormat, (CFStringRef)NSPasteboardTypeString)) {
-        return wl_kDragFormatUTF8;
-    } else if (UTTypeConformsTo(pboardFormat, (CFStringRef)NSFilenamesPboardType)) {
-        return wl_kDragFormatFiles;
-    } else {
-        auto cfstr = UTTypeCopyPreferredTagWithClass(pboardFormat, kUTTagClassMIMEType);
-        if (CFStringGetCString(cfstr, dragFormatBuffer, 4096, kCFStringEncodingUTF8)) {
-            return dragFormatBuffer;
+const char * cocoa_to_wl_dragFormat(NSPasteboardType pboardFormat) {
+    UTType *utType = [UTType typeWithIdentifier:pboardFormat];
+    if (utType) {
+        if ([utType conformsToType:UTTypeUTF8PlainText]) {
+            return wl_kDragFormatUTF8;
+        } else if ([utType conformsToType:UTTypeFileURL]) {
+            return wl_kDragFormatFiles;
+        } else {
+            NSString *mimeType = utType.preferredMIMEType;
+            if (mimeType && [mimeType getCString:dragFormatBuffer maxLength:sizeof(dragFormatBuffer) encoding:NSUTF8StringEncoding]) {
+                return dragFormatBuffer;
+            }
         }
     }
     return nullptr;

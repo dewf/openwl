@@ -27,5 +27,5 @@
 - (void)drawRect:(NSRect)dirtyRect;
 - (void)enableDrops;
 - (void)disableDrops;
-- (void)setCursor:(NSCursor *)cursor;
+- (void)setCursor:(NSCursor *)newCursor;
 @end
