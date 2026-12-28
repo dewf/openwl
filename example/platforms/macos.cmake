@@ -10,7 +10,7 @@ set_source_files_properties(${APP_ICON_FILES} PROPERTIES
 
 add_executable(example MACOSX_BUNDLE ${APP_SOURCES} ${APP_ICON_FILES})
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET "14.6" CACHE STRING "Minimum macOS version")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
 
 set_target_properties(example PROPERTIES
     OBJC_ARC_ENABLED OFF
