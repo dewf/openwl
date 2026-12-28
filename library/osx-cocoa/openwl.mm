@@ -432,6 +432,11 @@ OPENWL_API wl_MenuItemRef CDECL wl_MenuAddAction(wl_MenuRef menu, wl_ActionRef a
     if (actionObj.icon) {
         printf("setting icon %zX\n", (size_t)actionObj.icon->image);
         [item setImage:actionObj.icon->image];
+#if defined(__MAC_27_0) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_0
+        if (@available(macOS 27.0, *)) {
+            [item setPreferredImageVisibility:NSMenuItemImageVisibilityVisible];
+        }
+#endif
     }
     
     auto ret = new wl_MenuItem;
